@@ -1,4 +1,4 @@
-use crate::utils;
+use crate::{mem, utils};
 use anyhow::Result;
 
 pub struct BytePatch<const N: usize> {
@@ -24,9 +24,9 @@ impl<const N: usize> BytePatch<N> {
         }
 
         unsafe {
-            self.original_bytes = libmem::read_memory::<_>(self.address);
+            self.original_bytes = mem::read_data::<_>(self.address);
+            mem::write_data(self.address, &self.patch_bytes)?;
         }
-        utils::patch_bytes(self.address, &self.patch_bytes)?;
 
         self.is_applied = true;
         Ok(())
@@ -37,7 +37,9 @@ impl<const N: usize> BytePatch<N> {
             return Ok(());
         }
 
-        utils::patch_bytes(self.address, &self.original_bytes)?;
+        unsafe {
+            mem::write_data(self.address, &self.original_bytes)?;
+        }
 
         self.is_applied = false;
         Ok(())
@@ -67,7 +69,8 @@ impl<const N: usize> BytePatchEx<N> {
         }
 
         unsafe {
-            self.original_bytes = libmem::read_memory::<_>(self.address);
+            //self.original_bytes = libmem::read_memory::<_>(self.address);
+            self.original_bytes = mem::read_data::<_>(self.address);
         }
         utils::patch_bytes_ex(self.address, &self.patch_bytes)?;
 

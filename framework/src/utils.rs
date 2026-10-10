@@ -1,4 +1,5 @@
 pub mod auto_handle;
+pub mod auto_prot;
 pub mod byte_patch;
 pub mod lazy;
 pub mod platform;

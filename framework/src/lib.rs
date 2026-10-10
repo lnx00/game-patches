@@ -6,6 +6,7 @@ pub mod logger;
 pub mod manager;
 pub mod patch;
 pub mod utils;
+pub mod mem;
 
 pub use config::Config;
 pub use ext::ResultLogExt;

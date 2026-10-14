@@ -12,40 +12,27 @@ use std::{
 use anyhow::{Context, Result, bail};
 use windows::Win32::System::Memory::PAGE_EXECUTE_READWRITE;
 
-/// Replaces the given bytes.
-pub fn patch_bytes(address: usize, bytes: &[u8]) -> Result<()> {
-    unsafe {
-        let old_protect = libmem::prot_memory(address, bytes.len(), libmem::Prot::XRW)
-            .with_context(|| format!("failed to change protection at {:#x}", address))?;
-
-        libmem::write_memory(address, bytes);
-
-        libmem::prot_memory(address, bytes.len(), old_protect)
-            .with_context(|| format!("failed to restore protection at {:#x}", address))?;
-
-        Ok(())
-    }
-}
+use crate::mem;
 
 /// Replaces the given bytes.
 /// Uses VirtualProtectEx on an new unrestricted handle to bypass some anti-tamper checks.
-pub fn patch_bytes_ex(address: usize, bytes: &[u8]) -> Result<()> {
-    unsafe {
-        let me = platform::current_process_ex()?;
+// pub fn patch_bytes_ex(address: usize, bytes: &[u8]) -> Result<()> {
+//     unsafe {
+//         let me = platform::current_process_ex()?;
 
-        // Unprotect
-        let old_protect =
-            platform::prot_memory_ex(&me, address, bytes.len(), PAGE_EXECUTE_READWRITE)?;
+//         // Unprotect
+//         let old_protect =
+//             platform::prot_memory_ex(&me, address, bytes.len(), PAGE_EXECUTE_READWRITE)?;
 
-        // Write
-        libmem::write_memory(address, bytes);
+//         // Write
+//         mem::write_memory(address, bytes);
 
-        // Restore
-        platform::prot_memory_ex(&me, address, bytes.len(), old_protect)?;
-    }
+//         // Restore
+//         platform::prot_memory_ex(&me, address, bytes.len(), old_protect)?;
+//     }
 
-    Ok(())
-}
+//     Ok(())
+// }
 
 pub fn extract_displacement(inst: &libmem::Inst) -> Option<isize> {
     match inst.bytes.as_slice() {

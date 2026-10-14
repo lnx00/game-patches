@@ -4,18 +4,16 @@ pub mod config;
 pub mod ext;
 pub mod logger;
 pub mod manager;
+pub mod mem;
 pub mod patch;
 pub mod utils;
-pub mod mem;
 
 pub use config::Config;
 pub use ext::ResultLogExt;
 pub use logger::init_logger;
 pub use manager::PatchManager;
 pub use patch::Patch;
-pub use utils::{
-    byte_patch::BytePatch, byte_patch::BytePatchEx, lazy::LazyModule, lazy::LazySignature,
-};
+pub use utils::{byte_patch::BytePatch, lazy::LazyModule, lazy::LazySignature};
 
 #[macro_export]
 macro_rules! dll_main {

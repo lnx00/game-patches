@@ -24,8 +24,8 @@ impl<const N: usize> BytePatch<N> {
         }
 
         unsafe {
-            self.original_bytes = mem::read_data::<_>(self.address);
-            mem::write_data(self.address, &self.patch_bytes)?;
+            self.original_bytes = mem::read_memory::<_>(self.address);
+            mem::patch_bytes(self.address, &self.patch_bytes)?;
         }
 
         self.is_applied = true;
@@ -38,7 +38,7 @@ impl<const N: usize> BytePatch<N> {
         }
 
         unsafe {
-            mem::write_data(self.address, &self.original_bytes)?;
+            mem::patch_bytes(self.address, &self.original_bytes)?;
         }
 
         self.is_applied = false;
@@ -46,46 +46,45 @@ impl<const N: usize> BytePatch<N> {
     }
 }
 
-pub struct BytePatchEx<const N: usize> {
-    address: usize,
-    patch_bytes: [u8; N],
-    original_bytes: [u8; N],
-    is_applied: bool,
-}
+// pub struct BytePatchEx<const N: usize> {
+//     address: usize,
+//     patch_bytes: [u8; N],
+//     original_bytes: [u8; N],
+//     is_applied: bool,
+// }
 
-impl<const N: usize> BytePatchEx<N> {
-    pub fn new(address: usize, patch_bytes: [u8; N]) -> Self {
-        Self {
-            address,
-            patch_bytes,
-            original_bytes: [0; N],
-            is_applied: false,
-        }
-    }
+// impl<const N: usize> BytePatchEx<N> {
+//     pub fn new(address: usize, patch_bytes: [u8; N]) -> Self {
+//         Self {
+//             address,
+//             patch_bytes,
+//             original_bytes: [0; N],
+//             is_applied: false,
+//         }
+//     }
 
-    pub fn apply(&mut self) -> Result<()> {
-        if self.is_applied {
-            return Ok(());
-        }
+//     pub fn apply(&mut self) -> Result<()> {
+//         if self.is_applied {
+//             return Ok(());
+//         }
 
-        unsafe {
-            //self.original_bytes = libmem::read_memory::<_>(self.address);
-            self.original_bytes = mem::read_data::<_>(self.address);
-        }
-        utils::patch_bytes_ex(self.address, &self.patch_bytes)?;
+//         unsafe {
+//             self.original_bytes = mem::read_memory::<_>(self.address);
+//         }
+//         utils::patch_bytes_ex(self.address, &self.patch_bytes)?;
 
-        self.is_applied = true;
-        Ok(())
-    }
+//         self.is_applied = true;
+//         Ok(())
+//     }
 
-    pub fn revert(&mut self) -> Result<()> {
-        if !self.is_applied {
-            return Ok(());
-        }
+//     pub fn revert(&mut self) -> Result<()> {
+//         if !self.is_applied {
+//             return Ok(());
+//         }
 
-        utils::patch_bytes_ex(self.address, &self.original_bytes)?;
+//         utils::patch_bytes_ex(self.address, &self.original_bytes)?;
 
-        self.is_applied = false;
-        Ok(())
-    }
-}
+//         self.is_applied = false;
+//         Ok(())
+//     }
+// }

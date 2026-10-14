@@ -1,7 +1,10 @@
 use anyhow::Result;
 use std::ffi::c_void;
 
-use windows::Win32::System::Memory::{PAGE_PROTECTION_FLAGS, VirtualProtect};
+use windows::Win32::{
+    Foundation::HANDLE,
+    System::Memory::{PAGE_PROTECTION_FLAGS, VirtualProtect, VirtualProtectEx},
+};
 
 pub struct AutoProt {
     address: usize,
@@ -10,7 +13,11 @@ pub struct AutoProt {
 }
 
 impl AutoProt {
-    pub unsafe fn new(address: usize, size: usize, new_prot: PAGE_PROTECTION_FLAGS) -> Result<Self> {
+    pub unsafe fn new(
+        address: usize,
+        size: usize,
+        new_prot: PAGE_PROTECTION_FLAGS,
+    ) -> Result<Self> {
         let mut old_prot = PAGE_PROTECTION_FLAGS::default();
         unsafe { VirtualProtect(address as *mut c_void, size, new_prot, &mut old_prot)? }
 

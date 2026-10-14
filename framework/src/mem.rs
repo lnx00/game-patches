@@ -9,34 +9,65 @@ use windows::Win32::System::{
 
 use crate::utils::auto_prot::AutoProt;
 
-pub unsafe fn read_bytes<const N: usize>(addr: usize) -> [u8; N] {
-    let ptr = addr as *const [u8; N];
-    unsafe { ptr.read() }
+pub unsafe fn read_memory<T: Copy>(addr: usize) -> T {
+    unsafe { ptr::with_exposed_provenance::<T>(addr).read_unaligned() }
 }
 
-pub unsafe fn read_data<T: Copy>(addr: usize) -> T {
-    let ptr = addr as *const T;
-    unsafe { ptr.read() }
+pub unsafe fn write_memory<T: Copy>(addr: usize, val: T) {
+    unsafe {
+        ptr::with_exposed_provenance_mut::<T>(addr).write_unaligned(val);
+    }
 }
 
-pub unsafe fn borrow_bytes<'a>(addr: usize, len: usize) -> &'a [u8] {
-    unsafe { std::slice::from_raw_parts(addr as *const u8, len) }
+pub unsafe fn write_bytes(addr: usize, bytes: &[u8]) {
+    let size = bytes.len();
+    if size == 0 {
+        return;
+    }
+
+    unsafe {
+        ptr::copy_nonoverlapping(
+            bytes.as_ptr(),
+            ptr::with_exposed_provenance_mut::<u8>(addr),
+            size,
+        );
+    }
 }
 
-pub unsafe fn borrow_data<'a, T>(addr: usize) -> &'a T {
-    unsafe { &*(addr as *const T) }
+pub unsafe fn borrow_memory<'a, T>(addr: usize) -> Option<&'a T> {
+    let ptr = ptr::with_exposed_provenance::<T>(addr);
+
+    if !ptr.is_aligned() {
+        return None;
+    }
+
+    unsafe { ptr.as_ref() }
 }
 
-pub unsafe fn write_data<T: Copy>(addr: usize, data: &T) -> Result<usize> {
-    let size = size_of::<T>();
+pub unsafe fn borrow_memory_mut<'a, T>(addr: usize) -> Option<&'a mut T> {
+    let ptr = ptr::with_exposed_provenance_mut::<T>(addr);
+
+    if !ptr.is_aligned() {
+        return None;
+    }
+
+    unsafe { ptr.as_mut() }
+}
+
+pub unsafe fn patch_bytes(addr: usize, bytes: &[u8]) -> Result<usize> {
+    let size = bytes.len();
     if size == 0 {
         return Ok(0);
     }
 
     unsafe {
         let _guard = AutoProt::new(addr, size, PAGE_EXECUTE_READWRITE)?;
-        ptr::copy_nonoverlapping(ptr::from_ref(data).cast::<u8>(), addr as *mut u8, size);
-        FlushInstructionCache(GetCurrentProcess(), Some(addr as *const _), size)?;
+        write_bytes(addr, bytes);
+        FlushInstructionCache(
+            GetCurrentProcess(),
+            Some(ptr::with_exposed_provenance(addr)),
+            size,
+        )?;
     }
 
     Ok(size)

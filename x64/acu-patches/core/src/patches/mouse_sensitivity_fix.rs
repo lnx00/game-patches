@@ -1,4 +1,4 @@
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use std::arch::x86_64::__m128;
 use std::ffi::c_void;
 use std::sync::OnceLock;
@@ -89,15 +89,21 @@ impl Patch for MouseSensitivityFix {
     {
         // Retrieve hook target address
         let call_address = offsets::GET_AXIS_MOVEMENT_CALL.get()?;
-        let inst = unsafe { libmem::disassemble(call_address).context("failed to disassemble")? };
+        let call_inst =
+            unsafe { utils::disassemble(call_address) }.context("failed to disassemble")?;
         let target_address =
-            utils::resolve_relative_target(&inst).context("failed to extract call target")?;
+            utils::resolve_jmp_target(&call_inst).context("failed to extract call target")?;
 
         // Retrieve clock instance
-        let sig_address = offsets::ROOT_CLOCK_ACCESS.get()?;
-        let inst = unsafe { libmem::disassemble(sig_address).context("failed to disassemble")? };
-        let root_clock_address = utils::resolve_relative_target(&inst)
-            .context("failed to extract root clock address")?;
+        let sig_address = offsets::ROOT_CLOCK_ACCESS.get()?; // mov rax, cs:g_RootClock
+        let load_clock_inst =
+            unsafe { utils::disassemble(sig_address) }.context("failed to disassemble")?;
+
+        ensure!(
+            load_clock_inst.is_ip_rel_memory_operand(),
+            "expected RIP-relative memory operand for root clock access"
+        );
+        let root_clock_address = load_clock_inst.ip_rel_memory_address() as usize;
 
         let _ = ROOT_CLOCK_ADDR.set(root_clock_address);
 

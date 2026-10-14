@@ -31,18 +31,22 @@ impl Patch for DisableCameraSmoothing {
         let addr_load_decay_rate = offsets::LOAD_DECAY_RATE_ROAMING.get()?;
         let target_addr_mounted = offsets::LOAD_DECAY_RATE_MOUNTED.get()?;
 
-        let load_half_time_inst = unsafe { libmem::disassemble(addr_load_decay_rate) }
+        let load_half_time_inst = unsafe { utils::disassemble(addr_load_decay_rate) }
             .context("failed to disassemble decay rate load")?;
 
         ensure!(
-            load_half_time_inst.mnemonic == "movss",
-            "expected 'movss', found: {}",
-            load_half_time_inst.mnemonic
+            load_half_time_inst.mnemonic() == iced_x86::Mnemonic::Movss,
+            "expected 'movss', found: {:?}",
+            load_half_time_inst.mnemonic()
+        );
+
+        ensure!(
+            load_half_time_inst.is_ip_rel_memory_operand(),
+            "expected RIP-relative memory operand"
         );
 
         // GAME_MODULE + 0x521DCD4C
-        let decay_rate_abs = utils::resolve_relative_target(&load_half_time_inst)
-            .context("failed to extract displacement")?;
+        let decay_rate_abs = load_half_time_inst.ip_rel_memory_address() as usize;
         let new_displacement = decay_rate_abs.wrapping_sub(target_addr_mounted + 0x8) as isize;
 
         let [b0, b1, b2, b3] = i32::try_from(new_displacement)

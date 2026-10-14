@@ -11,6 +11,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use framework::utils;
+use iced_x86::Mnemonic;
 use windows::{
     Wdk::System::Threading::{NtQueryInformationThread, ThreadQuerySetWin32StartAddress},
     Win32::{
@@ -65,11 +66,10 @@ fn analyze_thread_start(start_address: usize) -> Option<bool> {
         }
 
         if let Some(section_range) = INTEGRITY_SECTION_RANGE.as_ref() {
-            let inst = libmem::disassemble(start_address)?;
+            let inst = utils::disassemble(start_address)?;
 
-            let mnemonic = inst.mnemonic.to_lowercase();
-            if mnemonic != "jmp" && mnemonic != "call" {
-                log::debug!("First inst was not a jump or call");
+            if !matches!(inst.mnemonic(), Mnemonic::Jmp | Mnemonic::Call) {
+                log::debug!("First instruction was not a jmp or call");
                 INTEGRITY_THREAD_VERDICTS
                     .write()
                     .unwrap()
@@ -77,8 +77,8 @@ fn analyze_thread_start(start_address: usize) -> Option<bool> {
                 return Some(false);
             }
 
-            let target_addr = utils::resolve_relative_target(&inst)?;
-            log::debug!("Target addr of {}: {}", mnemonic, target_addr);
+            let target_addr = utils::resolve_jmp_target(&inst)?;
+            log::debug!("Target addr of {:?}: {}", inst.mnemonic(), target_addr);
 
             let in_range = section_range.contains(&target_addr);
 

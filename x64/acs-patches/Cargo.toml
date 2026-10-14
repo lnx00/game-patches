@@ -12,6 +12,7 @@ framework = { path = "../../framework" }
 anyhow.workspace = true
 log.workspace = true
 libmem.workspace = true
+iced-x86.workspace = true
 windows.workspace = true
 
 [build-dependencies]

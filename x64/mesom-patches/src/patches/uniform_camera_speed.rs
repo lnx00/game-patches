@@ -31,18 +31,21 @@ impl Patch for UniformCameraSpeed {
         let load_x_addr = offsets::LOAD_X_AXIS_FACTOR.get()?;
         let load_y_addr = load_x_addr + 0x8;
 
-        let load_y_inst = unsafe { libmem::disassemble(load_y_addr) }
+        let load_y_inst = unsafe { utils::disassemble(load_y_addr) }
             .context("failed to disassemble y-factor instruction")?;
 
         ensure!(
-            load_y_inst.mnemonic == "movss",
-            "unexpected mnemonic: {}",
-            load_y_inst.mnemonic
+            load_y_inst.mnemonic() == iced_x86::Mnemonic::Movss,
+            "expected 'movss', found: {:?}",
+            load_y_inst.mnemonic()
         );
 
-        let y_displacement = utils::extract_displacement(&load_y_inst)
-            .context("failed to extract displacement")? as i32;
+        ensure!(
+            load_y_inst.is_ip_rel_memory_operand(),
+            "expected RIP-relative memory operand"
+        );
 
+        let y_displacement = load_y_inst.memory_displacement32() as i32;
         let x_displacement = y_displacement + 0x8;
         let [b0, b1, b2, b3] = x_displacement.to_le_bytes();
 

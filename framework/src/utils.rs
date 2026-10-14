@@ -10,6 +10,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
+use iced_x86::{Decoder, DecoderOptions, OpKind};
 use windows::Win32::System::Memory::PAGE_EXECUTE_READWRITE;
 
 use crate::mem;
@@ -34,45 +35,42 @@ use crate::mem;
 //     Ok(())
 // }
 
-pub fn extract_displacement(inst: &libmem::Inst) -> Option<isize> {
-    match inst.bytes.as_slice() {
-        // call & jmp (rel32)
-        [0xE8 | 0xE9, displacement @ ..] if displacement.len() == 4 => {
-            Some(i32::from_le_bytes(displacement.try_into().ok()?) as isize)
-        }
+pub unsafe fn disassemble(address: usize) -> Option<iced_x86::Instruction> {
+    const MAX_INSTRUCTION_LEN: usize = 15;
 
-        // jmp (rel8)
-        [0xEB, displacement] => Some(*displacement as i8 as isize),
+    let buffer: [u8; MAX_INSTRUCTION_LEN] = unsafe { mem::read_memory(address) };
 
-        // jcc (rel32)
-        [0x0F, op, displacement @ ..] if (0x80..=0x8F).contains(op) && displacement.len() == 4 => {
-            Some(i32::from_le_bytes(displacement.try_into().ok()?) as isize)
-        }
+    let mut decoder = Decoder::with_ip(64, &buffer, address as u64, DecoderOptions::NONE);
+    let instruction = decoder.decode();
 
-        // mov r64, [rip + disp32] & mov [rip + disp32], r64
-        [0x48, 0x89 | 0x8B, modrm, displacement @ ..]
-            if (modrm & 0xC7) == 0x05 && displacement.len() == 4 =>
-        {
-            Some(i32::from_le_bytes(displacement.try_into().ok()?) as isize)
-        }
-
-        // movss xmm, [rip + disp32] & movss [rip + disp32], xmm
-        [0xF3, 0x0F, 0x10 | 0x11, modrm, displacement @ ..]
-            if (modrm & 0xC7) == 0x05 && displacement.len() == 4 =>
-        {
-            Some(i32::from_le_bytes(displacement.try_into().ok()?) as isize)
-        }
-
-        _ => None,
+    if instruction.is_invalid() {
+        None
+    } else {
+        Some(instruction)
     }
 }
 
 /// Resolves the relative target and returns the absolute address
-pub fn resolve_relative_target(inst: &libmem::Inst) -> Option<usize> {
-    let displacement = extract_displacement(inst)?;
-    let next_address = inst.address + inst.bytes.len();
+/*pub fn resolve_relative_target(inst: &iced_x86::Instruction) -> Option<usize> {
+    if inst.is_ip_rel_memory_operand() {
+        return Some(inst.ip_rel_memory_address() as usize);
+    }
 
-    next_address.checked_add_signed(displacement)
+    match inst.op0_kind() {
+        OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64 => {
+            Some(inst.near_branch_target() as usize)
+        }
+        _ => None,
+    }
+}*/
+
+pub fn resolve_jmp_target(inst: &iced_x86::Instruction) -> Option<usize> {
+    match inst.op0_kind() {
+        OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64 => {
+            Some(inst.near_branch_target() as usize)
+        }
+        _ => None,
+    }
 }
 
 /// Returns the rel32 target for jmp

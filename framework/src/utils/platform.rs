@@ -31,6 +31,8 @@ use windows::{
 
 use crate::utils::auto_handle::AutoHandle;
 
+pub mod module;
+
 #[allow(dead_code)]
 pub enum MsgBoxType {
     Info,

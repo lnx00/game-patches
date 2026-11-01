@@ -1,9 +1,11 @@
 use anyhow::{Result, anyhow, bail};
 use std::{sync::OnceLock, thread, time::Duration};
 
+use crate::utils::platform::module::Module;
+
 pub struct LazyModule {
     name: &'static str,
-    module: OnceLock<libmem::Module>,
+    module: OnceLock<Module>,
 }
 
 impl LazyModule {
@@ -14,12 +16,12 @@ impl LazyModule {
         }
     }
 
-    pub fn get(&self) -> Result<&libmem::Module> {
+    pub fn get(&self) -> Result<&Module> {
         self.module
             .get()
             .or_else(|| {
-                let module = libmem::find_module(self.name)?;
-                log::debug!("Found module: {}", module);
+                let module = Module::find(self.name).ok()?;
+                log::debug!("Found module: {:?}", module);
 
                 let _ = self.module.set(module);
                 self.module.get()
@@ -27,7 +29,7 @@ impl LazyModule {
             .ok_or_else(|| anyhow!("module not found"))
     }
 
-    pub fn wait(&self) -> &libmem::Module {
+    pub fn wait(&self) -> &Module {
         if let Ok(module) = self.get() {
             return module;
         }
@@ -83,17 +85,23 @@ impl LazySignature {
         }
     }
 
-    fn scan(module: &libmem::Module, signature: &str) -> Result<usize> {
-        if let Some(result) = unsafe { libmem::sig_scan(signature, module.base, module.size) } {
+    fn scan(module: &Module, signature: &str) -> Result<usize> {
+        if let Some(result) =
+            unsafe { libmem::sig_scan(signature, module.range.start, module.range.len()) }
+        {
             log::debug!(
-                "Found signature: '{}' in '{}' at '{:X}'",
+                "Found signature: '{}' at '{:#x}' in {:?}",
                 signature,
-                module.name,
-                result
+                result,
+                module,
             );
             return Ok(result);
         }
 
-        bail!("signature not found: '{}' in '{}'", signature, module.name)
+        bail!(
+            "signature not found: '{}' in {:?}",
+            signature,
+            module.path()
+        )
     }
 }

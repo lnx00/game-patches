@@ -1,7 +1,7 @@
 use anyhow::{Result, anyhow, bail};
 use std::{sync::OnceLock, thread, time::Duration};
 
-use crate::utils::platform::module::Module;
+use crate::utils::{pattern, platform::module::Module};
 
 pub struct LazyModule {
     name: &'static str,
@@ -86,9 +86,7 @@ impl LazySignature {
     }
 
     fn scan(module: &Module, signature: &str) -> Result<usize> {
-        if let Some(result) =
-            unsafe { libmem::sig_scan(signature, module.range.start, module.range.len()) }
-        {
+        if let Some(result) = pattern::scan(module.range.clone(), signature)? {
             log::debug!(
                 "Found signature: '{}' at '{:#x}' in {:?}",
                 signature,

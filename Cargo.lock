@@ -281,7 +281,6 @@ dependencies = [
  "anyhow",
  "basic-toml",
  "iced-x86",
- "libmem",
  "log",
  "serde",
  "windows",

@@ -215,7 +215,6 @@ dependencies = [
  "anyhow",
  "build-support",
  "framework",
- "libmem",
  "log",
  "windows",
 ]
@@ -227,7 +226,6 @@ dependencies = [
  "anyhow",
  "build-support",
  "framework",
- "libmem",
  "log",
  "windows",
 ]
@@ -649,7 +647,6 @@ dependencies = [
  "build-support",
  "framework",
  "iced-x86",
- "libmem",
  "log",
  "windows",
 ]
@@ -679,7 +676,6 @@ dependencies = [
  "anyhow",
  "build-support",
  "framework",
- "libmem",
  "log",
  "windows",
 ]
@@ -1001,7 +997,6 @@ dependencies = [
  "anyhow",
  "build-support",
  "framework",
- "libmem",
  "log",
  "windows",
 ]
@@ -1281,7 +1276,6 @@ dependencies = [
  "anyhow",
  "build-support",
  "framework",
- "libmem",
  "log",
  "windows",
 ]

@@ -16,26 +16,6 @@ use windows::Win32::System::Memory::PAGE_EXECUTE_READWRITE;
 
 use crate::mem;
 
-/// Replaces the given bytes.
-/// Uses VirtualProtectEx on an new unrestricted handle to bypass some anti-tamper checks.
-// pub fn patch_bytes_ex(address: usize, bytes: &[u8]) -> Result<()> {
-//     unsafe {
-//         let me = platform::current_process_ex()?;
-
-//         // Unprotect
-//         let old_protect =
-//             platform::prot_memory_ex(&me, address, bytes.len(), PAGE_EXECUTE_READWRITE)?;
-
-//         // Write
-//         mem::write_memory(address, bytes);
-
-//         // Restore
-//         platform::prot_memory_ex(&me, address, bytes.len(), old_protect)?;
-//     }
-
-//     Ok(())
-// }
-
 pub unsafe fn disassemble(address: usize) -> Option<iced_x86::Instruction> {
     const MAX_INSTRUCTION_LEN: usize = 15;
 
@@ -50,20 +30,6 @@ pub unsafe fn disassemble(address: usize) -> Option<iced_x86::Instruction> {
         Some(instruction)
     }
 }
-
-/// Resolves the relative target and returns the absolute address
-/*pub fn resolve_relative_target(inst: &iced_x86::Instruction) -> Option<usize> {
-    if inst.is_ip_rel_memory_operand() {
-        return Some(inst.ip_rel_memory_address() as usize);
-    }
-
-    match inst.op0_kind() {
-        OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64 => {
-            Some(inst.near_branch_target() as usize)
-        }
-        _ => None,
-    }
-}*/
 
 pub fn resolve_jmp_target(inst: &iced_x86::Instruction) -> Option<usize> {
     match inst.op0_kind() {

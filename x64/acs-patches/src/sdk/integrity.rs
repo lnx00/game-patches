@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use framework::utils;
+use framework::{InlineHook, utils};
 use iced_x86::Mnemonic;
 use windows::{
     Wdk::System::Threading::{NtQueryInformationThread, ThreadQuerySetWin32StartAddress},
@@ -183,7 +183,7 @@ pub fn initialize() -> Result<()> {
 }
 
 pub struct IntegrityHook {
-    trampoline: Option<libmem::Trampoline>,
+    hook: Option<InlineHook>,
     target_address: usize,
 }
 
@@ -196,7 +196,7 @@ static INSTANCE: LazyLock<Mutex<IntegrityHook>> = LazyLock::new(|| {
     let create_thread_address = fp_create_thread as *mut c_void as usize;
 
     Mutex::new(IntegrityHook {
-        trampoline: None,
+        hook: None,
         target_address: create_thread_address,
     })
 });
@@ -207,28 +207,30 @@ impl IntegrityHook {
     }
 
     pub fn apply(&mut self) -> Result<()> {
-        if self.trampoline.is_some() {
-            return Ok(());
+        if let Some(hook) = &mut self.hook {
+            return unsafe { hook.enable() }.context("failed to enable CreateThread hook");
         }
 
         unsafe {
             let hook_address = Self::hk_create_thread as *mut c_void as usize;
 
-            let trampoline = libmem::hook_code(self.target_address, hook_address)
+            let mut hook = InlineHook::new(self.target_address, hook_address)
                 .context("failed to hook CreateThread")?;
 
-            let _ = ORIG_CREATE_THREAD.set(trampoline.callable::<CreateThreadFn>());
-            self.trampoline = Some(trampoline);
+            // Publish trampoline before patching to prvent locks
+            let _ = ORIG_CREATE_THREAD.set(hook.trampoline::<CreateThreadFn>());
+            hook.enable()
+                .context("failed to enable CreateThread hook")?;
+            self.hook = Some(hook);
         }
 
         Ok(())
     }
 
     pub fn cleanup(&mut self) -> Result<()> {
-        if let Some(trampoline) = self.trampoline.take() {
+        if let Some(hook) = &mut self.hook {
             unsafe {
-                libmem::unhook_code(self.target_address, trampoline)
-                    .context("failed to unhook CreateThread")?;
+                hook.disable().context("failed to unhook CreateThread")?;
             }
         }
 

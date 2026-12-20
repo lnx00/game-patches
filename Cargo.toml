@@ -32,6 +32,8 @@ serde = { version = "1.0", features = ["derive"] }
 libmem = "5"
 iced-x86 = { version = "1.22", default-features = false, features = [
     "decoder",
+    "encoder",
+    "block_encoder",
     "std",
 ] }
 winresource = { version = "0.1", default-features = false }

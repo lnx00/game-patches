@@ -4,7 +4,7 @@ use std::ffi::c_void;
 use std::sync::OnceLock;
 
 use crate::sdk::{offsets, structs};
-use framework::{Patch, utils};
+use framework::{InlineHook, Patch, utils};
 
 /*
     We adjust the mouse sensitivity by multiplying the axis movement with a factor, that
@@ -34,7 +34,7 @@ static ORIG_AXIS_MOVEMENT: OnceLock<AxisMovementFn> = OnceLock::new();
 static ROOT_CLOCK_ADDR: OnceLock<usize> = OnceLock::new();
 
 pub struct MouseSensitivityFix {
-    trampoline: Option<libmem::Trampoline>,
+    hook: Option<InlineHook>,
     target_address: usize,
 }
 
@@ -108,31 +108,40 @@ impl Patch for MouseSensitivityFix {
         let _ = ROOT_CLOCK_ADDR.set(root_clock_address);
 
         Ok(Box::new(Self {
-            trampoline: None,
+            hook: None,
             target_address,
         }))
     }
 
     fn apply(&mut self) -> Result<()> {
+        if let Some(hook) = &mut self.hook {
+            return unsafe { hook.enable() }
+                .with_context(|| format!("failed to enable hook at {:#x}", self.target_address));
+        }
+
         let hook_func: usize = Self::hk_get_axis_movement as *mut c_void as usize;
 
         unsafe {
-            let trampoline =
-                libmem::hook_code(self.target_address, hook_func).with_context(|| {
-                    format!("failed to hook function at {:#x}", self.target_address)
-                })?;
+            let mut hook = InlineHook::new(self.target_address, hook_func).with_context(|| {
+                format!("failed to hook function at {:#x}", self.target_address)
+            })?;
 
-            let _ = ORIG_AXIS_MOVEMENT.set(trampoline.callable::<AxisMovementFn>());
-            self.trampoline = Some(trampoline);
+            // Publish trampoline before patching to prvent locks
+            let _ = ORIG_AXIS_MOVEMENT.set(hook.trampoline::<AxisMovementFn>());
+            hook.enable()
+                .with_context(|| format!("failed to enable hook at {:#x}", self.target_address))?;
+            self.hook = Some(hook);
         }
 
         Ok(())
     }
 
     fn revert(&mut self) -> Result<()> {
-        if let Some(trampoline) = self.trampoline.take() {
+        if let Some(hook) = &mut self.hook {
             unsafe {
-                libmem::unhook_code(self.target_address, trampoline);
+                hook.disable().with_context(|| {
+                    format!("failed to disable hook at {:#x}", self.target_address)
+                })?;
             }
         }
 

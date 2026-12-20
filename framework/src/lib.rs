@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod ext;
+pub mod hook;
 pub mod logger;
 pub mod manager;
 pub mod mem;
@@ -10,6 +11,7 @@ pub mod utils;
 
 pub use config::Config;
 pub use ext::ResultLogExt;
+pub use hook::InlineHook;
 pub use logger::init_logger;
 pub use manager::PatchManager;
 pub use patch::Patch;

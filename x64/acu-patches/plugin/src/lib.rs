@@ -5,9 +5,12 @@ use anyhow::Result;
 use framework::PatchManager;
 use framework::{ResultLogExt, utils::platform};
 use plugin::{ACUPluginInfo, ACUPluginLoaderInterface, PLUGIN_API_VERSION, make_version};
+use std::sync::RwLock;
 use windows::Win32::Foundation::HINSTANCE;
 
 const MY_PLUGIN_VERSION: u64 = make_version(0, 5, 2, 0);
+
+static PATCH_MANAGER: RwLock<Option<PatchManager>> = RwLock::new(None);
 
 fn run() -> Result<()> {
     let mut patch_manager = PatchManager::new();
@@ -17,6 +20,9 @@ fn run() -> Result<()> {
 
     log::info!("Applying patches...");
     patch_manager.apply_all(&CONFIG);
+
+    // Keep PatchManager alive so Drop-managed hooks stay installed for the lifetime of the plugin.
+    *PATCH_MANAGER.write().unwrap() = Some(patch_manager);
 
     log::info!("Patches ready!");
 

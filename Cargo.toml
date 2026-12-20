@@ -29,7 +29,6 @@ anyhow = "1.0"
 log = { version = "0.4", features = ["serde"] }
 basic-toml = "0.1"
 serde = { version = "1.0", features = ["derive"] }
-libmem = "5"
 iced-x86 = { version = "1.22", default-features = false, features = [
     "decoder",
     "encoder",
@@ -48,15 +47,12 @@ windows = { version = "0.101", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_System_LibraryLoader",
     "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_SystemInformation",
     "Win32_System_ProcessStatus",
     "Win32_System_Memory",
     "Wdk_System_Threading",
 ] }
-
-#[patch.crates-io]
-#libmem = { git = "https://github.com/lnx00/libmem.git", branch = "master" }
-#libmem-sys = { git = "https://github.com/lnx00/libmem.git", branch = "master" }
 
 [profile.release]
 lto = true

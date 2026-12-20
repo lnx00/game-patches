@@ -5,7 +5,7 @@ use std::{
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
     sync::LazyLock,
 };
-use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::Foundation::{CloseHandle, ERROR_NO_MORE_FILES};
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::core::w;
 use windows::{
@@ -13,7 +13,13 @@ use windows::{
         Foundation::HANDLE,
         System::{
             Console::{AllocConsole, FreeConsole, SetConsoleTitleW},
-            Diagnostics::Debug::{IMAGE_FILE_HEADER, IMAGE_NT_HEADERS64, IMAGE_SECTION_HEADER},
+            Diagnostics::{
+                Debug::{IMAGE_FILE_HEADER, IMAGE_NT_HEADERS64, IMAGE_SECTION_HEADER},
+                ToolHelp::{
+                    CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First,
+                    Thread32Next,
+                },
+            },
             LibraryLoader::{GetModuleHandleA, GetModuleHandleW, GetProcAddress},
             Memory::{
                 PAGE_EXECUTE_READWRITE, PAGE_PROTECTION_FLAGS, VirtualProtect, VirtualProtectEx,
@@ -161,6 +167,51 @@ pub fn find_section_address_range(section_name: &str) -> Option<Range<usize>> {
     None
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ThreadInfo {
+    pub tid: u32,
+    pub owner_pid: u32,
+}
+
+/// Returns the ID of the current process.
+pub fn current_process_id() -> u32 {
+    unsafe { GetCurrentProcessId() }
+}
+
+/// Enumerates all threads on the system via a Toolhelp snapshot.
+pub fn enum_threads() -> Result<Vec<ThreadInfo>> {
+    let no_more_files = ERROR_NO_MORE_FILES.to_hresult();
+
+    unsafe {
+        let snapshot = AutoHandle(CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0)?);
+
+        let mut entry = THREADENTRY32 {
+            dwSize: size_of::<THREADENTRY32>() as u32,
+            ..Default::default()
+        };
+
+        let mut threads = Vec::new();
+        match Thread32First(*snapshot, &mut entry) {
+            Ok(()) => loop {
+                threads.push(ThreadInfo {
+                    tid: entry.th32ThreadID,
+                    owner_pid: entry.th32OwnerProcessID,
+                });
+
+                match Thread32Next(*snapshot, &mut entry) {
+                    Ok(()) => {}
+                    Err(e) if e.code() == no_more_files => break,
+                    Err(e) => return Err(e.into()),
+                }
+            },
+            Err(e) if e.code() == no_more_files => {}
+            Err(e) => return Err(e.into()),
+        }
+
+        Ok(threads)
+    }
+}
+
 /// Opens a new handle to the current process.
 pub fn current_process_ex() -> Result<OwnedHandle> {
     unsafe {
@@ -275,4 +326,23 @@ pub fn enable_ansi_support() -> Result<(), std::io::Error> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+
+    #[test]
+    fn enum_threads_contains_current_thread() {
+        let pid = current_process_id();
+        let tid = unsafe { GetCurrentThreadId() };
+        assert_ne!(pid, 0);
+
+        let threads = enum_threads().expect("enum_threads failed");
+        assert!(
+            threads.iter().any(|t| t.tid == tid && t.owner_pid == pid),
+            "expected current thread ({tid}) in process ({pid})"
+        );
+    }
 }

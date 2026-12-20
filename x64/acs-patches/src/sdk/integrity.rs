@@ -131,10 +131,8 @@ fn check_thread(thread_id: u32) -> Result<bool> {
 /// Searches for the integrity check thread and tries to terminate it.
 /// Returns Ok(true), if at least one thread has been successfully terminated.
 pub fn terminate_integrity_checks() -> Result<bool> {
-    let process_id = libmem::get_process()
-        .context("failed to get current process")?
-        .pid;
-    let thread_list = libmem::enum_threads().context("failed to enumerate threads")?;
+    let process_id = utils::platform::current_process_id();
+    let thread_list = utils::platform::enum_threads().context("failed to enumerate threads")?;
     let mut terminated_any = false;
 
     // Check all thread of the current process

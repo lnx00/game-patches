@@ -1,8 +1,8 @@
 use acu_patches_core::{config::CONFIG, patches, sdk};
 use anyhow::Result;
 use framework::{PatchManager, utils::platform};
-use windows::Win32::UI::Input::KeyboardAndMouse::VK_F11;
 use std::{sync::RwLock, thread};
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_F11;
 
 const PKG_NAME: &str = env!("CARGO_PKG_NAME");
 const PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -42,7 +42,7 @@ fn run() -> Result<()> {
 
     // Wait for unload, if enabled
     if CONFIG.allow_unloading {
-        log::info!("Patches ready! press F11 to unload.");
+        log::info!("Patches ready! Press F11 to unload.");
         while !platform::is_button_down(VK_F11) {
             thread::sleep(std::time::Duration::from_millis(100));
         }

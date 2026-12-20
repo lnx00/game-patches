@@ -1,7 +1,7 @@
 use std::{arch::naked_asm, ffi::c_void, sync::atomic::AtomicUsize};
 
 use crate::sdk::offsets;
-use anyhow::{Context, Result};
+use anyhow::Result;
 use framework::{BytePatch, Patch, utils};
 
 /*
